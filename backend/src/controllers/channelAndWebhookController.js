@@ -430,6 +430,9 @@ export async function getDashboardAnalytics(req, res) {
       enrichmentAgg,
       dailyLeadsAgg,
       dailySentAgg,
+      dealStageAgg,
+      categoryAgg,
+      campaignDocs,
     ] = await Promise.all([
       Lead.aggregate([
         { $match: leadMatch },
@@ -502,6 +505,7 @@ export async function getDashboardAnalytics(req, res) {
                 ],
               },
             },
+            replied: { $sum: { $cond: [{ $eq: ['$status', 'replied'] }, 1, 0] } },
             unsubscribed: { $sum: { $cond: [{ $eq: ['$is_unsubscribed', 1] }, 1, 0] } },
           },
         },
@@ -607,6 +611,51 @@ export async function getDashboardAnalytics(req, res) {
           },
         },
       ]),
+      Lead.aggregate([
+        { $match: leadMatch },
+        {
+          $group: {
+            _id: { $ifNull: ['$deal_stage', 'prospect'] },
+            count: { $sum: 1 },
+          },
+        },
+      ]),
+      Lead.aggregate([
+        { $match: leadMatch },
+        {
+          $group: {
+            _id: { $ifNull: ['$category', 'General'] },
+            count: { $sum: 1 },
+            ready: {
+              $sum: {
+                $cond: [{ $or: [{ $eq: ['$has_phone', 1] }, { $eq: ['$has_email', 1] }] }, 1, 0],
+              },
+            },
+            hot: {
+              $sum: {
+                $cond: [
+                  {
+                    $or: [
+                      { $eq: ['$is_hot', 1] },
+                      { $gt: ['$click_count', 0] },
+                      { $eq: ['$status', 'replied'] },
+                    ],
+                  },
+                  1,
+                  0,
+                ],
+              },
+            },
+            won: { $sum: { $cond: [{ $eq: ['$deal_stage', 'closed_won'] }, 1, 0] } },
+          },
+        },
+        { $sort: { count: -1 } },
+        { $limit: 8 },
+      ]),
+      Campaign.find(region !== 'All' ? { region } : {})
+        .sort({ created_at: -1 })
+        .limit(8)
+        .lean(),
     ]);
 
     const f = funnelAgg[0] || {};
@@ -628,6 +677,14 @@ export async function getDashboardAnalytics(req, res) {
       });
     }
 
+    const dealMap = new Map(dealStageAgg.map((d) => [d._id || 'prospect', d.count]));
+    const demoBooked = dealMap.get('demo_booked') || 0;
+    const proposalSent = dealMap.get('proposal_sent') || 0;
+    const closedWon = dealMap.get('closed_won') || 0;
+    const closedLost = dealMap.get('closed_lost') || 0;
+    const closedTotal = closedWon + closedLost;
+    const winRate = closedTotal > 0 ? Math.round((closedWon / closedTotal) * 100) : 0;
+
     res.json({
       region,
       days,
@@ -640,8 +697,43 @@ export async function getDashboardAnalytics(req, res) {
         contacted: f.contacted || 0,
         engaged: f.engaged || 0,
         hotLeads: f.hotLeads || 0,
+        replied: f.replied || 0,
         unsubscribed: f.unsubscribed || 0,
+        demoBooked,
+        closedWon,
       },
+      deals: {
+        prospect: dealMap.get('prospect') || 0,
+        demoBooked,
+        proposalSent,
+        closedWon,
+        closedLost,
+        winRate,
+      },
+      categoryPerformance: categoryAgg.map((cat) => ({
+        category: cat._id || 'General',
+        count: cat.count,
+        ready: cat.ready,
+        hot: cat.hot,
+        won: cat.won,
+        hotRate: cat.count ? Math.round((cat.hot / cat.count) * 100) : 0,
+      })),
+      campaignPerformance: campaignDocs.map((c) => ({
+        id: c.id,
+        name: c.name,
+        status: c.status,
+        region: c.region,
+        channels: c.channels || [],
+        totalTargets: c.total_targets || 0,
+        sentCount: c.sent_count || 0,
+        failedCount: c.failed_count || 0,
+        openCount: c.open_count || 0,
+        clickCount: c.click_count || 0,
+        dripSentCount: c.drip_sent_count || 0,
+        deliveryRate: c.total_targets ? Math.round(((c.sent_count || 0) / c.total_targets) * 100) : 0,
+        openRate: c.sent_count ? Math.round(((c.open_count || 0) / c.sent_count) * 100) : 0,
+        clickRate: c.sent_count ? Math.round(((c.click_count || 0) / c.sent_count) * 100) : 0,
+      })),
       channelPerformance: channelAgg.map((c) => ({
         channel: c._id,
         total: c.total,

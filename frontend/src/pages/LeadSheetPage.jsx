@@ -391,14 +391,14 @@ export default function LeadSheetPage({
                     className="rounded border-slate-300"
                   />
                 </th>
-                <th className="py-2 px-2.5">Business & Category</th>
-                <th className="py-2 px-2.5">Region / City</th>
-                <th className="py-2 px-2.5">Contact Person</th>
-                <th className="py-2 px-2.5">Phone / WhatsApp</th>
-                <th className="py-2 px-2.5">Email ID</th>
-                <th className="py-2 px-2.5">Status / Readiness</th>
-                <th className="py-2 px-2.5">Notes / Engagement</th>
-                <th className="py-2 px-2.5 text-right">Quick Actions</th>
+                <th className="py-2 px-2">Business & Category</th>
+                <th className="py-2 px-2">Region / City</th>
+                <th className="py-2 px-2">Contact Person</th>
+                <th className="py-2 px-2">Phone / WhatsApp</th>
+                <th className="py-2 px-2">Email ID</th>
+                <th className="py-2 px-2">Status / Readiness</th>
+                <th className="py-2 px-2">Notes / Engagement</th>
+                <th className="py-2 pl-2 pr-3 text-right sticky right-0 bg-slate-50 shadow-[-6px_0_10px_-6px_rgba(15,23,42,0.08)]">Quick Actions</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 text-[12px]">
@@ -425,7 +425,7 @@ export default function LeadSheetPage({
                       />
                     </td>
 
-                    <td className="py-2 px-2.5 max-w-[220px]">
+                    <td className="py-2 px-2 max-w-[185px]">
                       <div className="font-semibold text-slate-900 truncate flex items-center gap-1" title={lead.business_name}>
                         {isHot && <Flame className="w-3.5 h-3.5 text-orange-600 shrink-0" />}
                         <span className="truncate">{lead.business_name}</span>
@@ -438,7 +438,7 @@ export default function LeadSheetPage({
                       </div>
                     </td>
 
-                    <td className="py-2 px-2.5 whitespace-nowrap">
+                    <td className="py-2 px-2 whitespace-nowrap">
                       <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[10.5px] font-medium bg-slate-100 text-slate-700">
                         {lead.region || '—'}
                       </span>
@@ -451,7 +451,7 @@ export default function LeadSheetPage({
                       onClick={() =>
                         setEditingCell({ id: lead.id, field: 'contact_name', value: lead.contact_name || '' })
                       }
-                      className="py-2 px-2.5 cursor-text hover:bg-slate-100/70 rounded"
+                      className="py-2 px-2 cursor-text hover:bg-slate-100/70 rounded whitespace-nowrap"
                     >
                       {editingCell?.id === lead.id && editingCell?.field === 'contact_name' ? (
                         <input
@@ -471,7 +471,7 @@ export default function LeadSheetPage({
 
                     <td
                       onClick={() => setEditingCell({ id: lead.id, field: 'phone', value: lead.phone || '' })}
-                      className="py-2 px-2.5 cursor-text hover:bg-slate-100/70 rounded font-mono-num"
+                      className="py-2 px-2 cursor-text hover:bg-slate-100/70 rounded font-mono-num whitespace-nowrap"
                     >
                       {editingCell?.id === lead.id && editingCell?.field === 'phone' ? (
                         <input
@@ -494,7 +494,7 @@ export default function LeadSheetPage({
 
                     <td
                       onClick={() => setEditingCell({ id: lead.id, field: 'email', value: lead.email || '' })}
-                      className="py-2 px-2.5 cursor-text hover:bg-slate-100/70 rounded font-mono-num"
+                      className="py-2 px-2 cursor-text hover:bg-slate-100/70 rounded font-mono-num whitespace-nowrap"
                     >
                       {editingCell?.id === lead.id && editingCell?.field === 'email' ? (
                         <input
@@ -507,7 +507,7 @@ export default function LeadSheetPage({
                           className="w-44 px-1.5 py-0.5 text-[12px] bg-white border border-indigo-500 rounded focus:outline-none"
                         />
                       ) : lead.has_email ? (
-                        <span className="text-slate-700 truncate block max-w-[185px]" title={lead.email}>
+                        <span className="text-slate-700 truncate block max-w-[155px]" title={lead.email}>
                           {lead.email}
                         </span>
                       ) : (
@@ -517,7 +517,7 @@ export default function LeadSheetPage({
                       )}
                     </td>
 
-                    <td className="py-2 px-2.5 whitespace-nowrap">
+                    <td className="py-2 px-2 whitespace-nowrap">
                       {isHot ? (
                         <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10.5px] font-semibold bg-orange-100 text-orange-800 border border-orange-300">
                           🔥 {lead.status === 'replied' ? 'Replied' : `Hot (${lead.click_count || 1} click)`}
@@ -539,7 +539,7 @@ export default function LeadSheetPage({
 
                     <td
                       onClick={() => setEditingCell({ id: lead.id, field: 'notes', value: lead.notes || '' })}
-                      className="py-2 px-2.5 cursor-text hover:bg-slate-100/70 rounded max-w-[190px]"
+                      className="py-2 px-2 cursor-text hover:bg-slate-100/70 rounded max-w-[150px]"
                     >
                       {editingCell?.id === lead.id && editingCell?.field === 'notes' ? (
                         <input
@@ -557,8 +557,12 @@ export default function LeadSheetPage({
                       )}
                     </td>
 
-                    <td className="py-2 px-2.5 text-right whitespace-nowrap">
-                      <div className="inline-flex items-center gap-1">
+                    <td
+                      className={`py-2 pl-2 pr-3 text-right whitespace-nowrap sticky right-0 shadow-[-6px_0_10px_-6px_rgba(15,23,42,0.08)] ${
+                        isHot ? 'bg-orange-50' : 'bg-white'
+                      }`}
+                    >
+                      <div className="inline-flex items-center justify-end gap-1">
                         {lead.has_phone && (
                           <a
                             href={`https://wa.me/${lead.phone.replace(/[^\d]/g, '')}?text=${encodeURIComponent(

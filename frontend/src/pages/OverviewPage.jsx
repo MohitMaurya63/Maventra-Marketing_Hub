@@ -18,10 +18,15 @@ import {
   Users,
   Activity,
   Loader2,
+  Download,
+  Briefcase,
+  Layers,
+  Send,
 } from 'lucide-react';
 import { apiFetch } from '../services/api';
 
 export default function OverviewPage({
+  initialView = 'dashboard',
   summary,
   globalRegion = 'All',
   canManageCampaigns,
@@ -29,10 +34,20 @@ export default function OverviewPage({
   openSheetWithFilter,
   onRefresh,
 }) {
-  const [subView, setSubView] = useState('dashboard'); // 'dashboard' | 'analytics'
+  const [subView, setSubView] = useState(initialView); // 'dashboard' | 'analytics'
   const [days, setDays] = useState(14);
   const [analytics, setAnalytics] = useState(null);
   const [loadingAnalytics, setLoadingAnalytics] = useState(false);
+  const [autoRefresh, setAutoRefresh] = useState(false);
+
+  useEffect(() => {
+    setSubView(initialView);
+  }, [initialView]);
+
+  const switchView = (view) => {
+    setSubView(view);
+    setActiveTab?.(view === 'analytics' ? 'analytics' : 'overview');
+  };
 
   const loadAnalytics = useCallback(async () => {
     if (!canManageCampaigns) return;
@@ -54,6 +69,60 @@ export default function OverviewPage({
       loadAnalytics();
     }
   }, [subView, loadAnalytics]);
+
+  useEffect(() => {
+    if (!autoRefresh) return;
+    const timer = setInterval(() => {
+      onRefresh?.();
+      if (subView === 'analytics') loadAnalytics();
+    }, 30000);
+    return () => clearInterval(timer);
+  }, [autoRefresh, subView, onRefresh, loadAnalytics]);
+
+  const exportAnalyticsCsv = () => {
+    if (!analytics) return;
+    const rows = [
+      ['Section', 'Metric / Name', 'Value / Count', 'Extra'],
+      ['Funnel', 'Total Leads', analytics.funnel?.totalLeads || 0, ''],
+      ['Funnel', 'Campaign Ready', analytics.funnel?.campaignReady || 0, ''],
+      ['Funnel', 'Contacted', analytics.funnel?.contacted || 0, ''],
+      ['Funnel', 'Engaged', analytics.funnel?.engaged || 0, ''],
+      ['Funnel', 'Hot Leads', analytics.funnel?.hotLeads || 0, ''],
+      ['Funnel', 'Replied', analytics.funnel?.replied || 0, ''],
+      ['Deals', 'Demos Booked', analytics.deals?.demoBooked || 0, ''],
+      ['Deals', 'Proposal Sent', analytics.deals?.proposalSent || 0, ''],
+      ['Deals', 'Closed Won', analytics.deals?.closedWon || 0, `Win Rate ${analytics.deals?.winRate || 0}%`],
+      ['Deals', 'Closed Lost', analytics.deals?.closedLost || 0, ''],
+      ...(analytics.channelPerformance || []).map((c) => [
+        'Channel',
+        c.channel,
+        `Sent: ${c.sent} / Failed: ${c.failed}`,
+        `Open: ${c.opened} | Click: ${c.clicked} | Deliv: ${c.deliveryRate}%`,
+      ]),
+      ...(analytics.campaignPerformance || []).map((c) => [
+        'Campaign',
+        c.name,
+        `Sent: ${c.sentCount}/${c.totalTargets}`,
+        `Open: ${c.openRate}% | Click: ${c.clickRate}% | Status: ${c.status}`,
+      ]),
+      ...(analytics.categoryPerformance || []).map((c) => [
+        'Category',
+        c.category,
+        `Leads: ${c.count} | Ready: ${c.ready}`,
+        `Hot: ${c.hot} (${c.hotRate}%) | Won: ${c.won}`,
+      ]),
+    ];
+    const csv = rows
+      .map((r) => r.map((cell) => `"${String(cell ?? '').replace(/"/g, '""')}"`).join(','))
+      .join('\n');
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `growthos-analytics-${globalRegion.toLowerCase()}-${new Date().toISOString().slice(0, 10)}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
 
   const st = summary?.leads || {};
   const campSt = summary?.campaigns || {};
@@ -79,11 +148,16 @@ export default function OverviewPage({
       : `${globalRegion} Market • ${categories.length} Categories`;
 
   const funnel = analytics?.funnel || {};
+  const deals = analytics?.deals || {};
   const timeline = analytics?.timeline || [];
   const maxTimelineVal = Math.max(
     1,
     ...timeline.map((t) => Math.max(t.leadsAdded || 0, t.messagesSent || 0))
   );
+
+  const totalSentAllChannels = (analytics?.channelPerformance || []).reduce((acc, c) => acc + (c.sent || 0), 0);
+  const totalQueuedOrTotal = (analytics?.channelPerformance || []).reduce((acc, c) => acc + (c.total || 0), 0);
+  const overallDeliveryPct = totalQueuedOrTotal ? Math.round((totalSentAllChannels / totalQueuedOrTotal) * 100) : 0;
 
   const funnelSteps = [
     {
@@ -116,6 +190,20 @@ export default function OverviewPage({
       color: 'bg-orange-500',
       filter: 'hot',
     },
+    {
+      label: 'Demos Booked',
+      value: funnel.demoBooked || 0,
+      color: 'bg-violet-600',
+      filter: null,
+      tab: 'inbox',
+    },
+    {
+      label: 'Closed Won Deals',
+      value: funnel.closedWon || 0,
+      color: 'bg-emerald-500',
+      filter: null,
+      tab: 'inbox',
+    },
   ];
   const funnelMax = Math.max(1, funnelSteps[0].value);
 
@@ -127,7 +215,7 @@ export default function OverviewPage({
           <div className="inline-flex bg-slate-100 p-0.5 rounded-lg border border-slate-200/80">
             <button
               type="button"
-              onClick={() => setSubView('dashboard')}
+              onClick={() => switchView('dashboard')}
               className={`px-3 py-1 rounded-md text-[11.5px] font-semibold flex items-center gap-1.5 cursor-pointer transition ${
                 subView === 'dashboard'
                   ? 'bg-white text-slate-900 shadow-2xs'
@@ -139,7 +227,7 @@ export default function OverviewPage({
             </button>
             <button
               type="button"
-              onClick={() => setSubView('analytics')}
+              onClick={() => switchView('analytics')}
               className={`px-3 py-1 rounded-md text-[11.5px] font-semibold flex items-center gap-1.5 cursor-pointer transition ${
                 subView === 'analytics'
                   ? 'bg-white text-slate-900 shadow-2xs'
@@ -156,18 +244,41 @@ export default function OverviewPage({
           </span>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 flex-wrap">
           {subView === 'analytics' && (
-            <select
-              value={days}
-              onChange={(e) => setDays(Number(e.target.value))}
-              className="px-2.5 py-1 rounded-lg border border-slate-200 bg-slate-50 text-[11px] font-medium text-slate-700"
-            >
-              <option value={7}>Last 7 Days</option>
-              <option value={14}>Last 14 Days</option>
-              <option value={30}>Last 30 Days</option>
-            </select>
+            <>
+              <select
+                value={days}
+                onChange={(e) => setDays(Number(e.target.value))}
+                className="px-2.5 py-1 rounded-lg border border-slate-200 bg-slate-50 text-[11px] font-medium text-slate-700"
+              >
+                <option value={7}>Last 7 Days</option>
+                <option value={14}>Last 14 Days</option>
+                <option value={30}>Last 30 Days</option>
+              </select>
+              <button
+                type="button"
+                onClick={exportAnalyticsCsv}
+                disabled={!analytics}
+                className="px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 disabled:opacity-50 text-slate-700 text-[11.5px] font-medium flex items-center gap-1.5 cursor-pointer"
+              >
+                <Download className="w-3.5 h-3.5 text-indigo-600" /> Export CSV
+              </button>
+            </>
           )}
+          <button
+            type="button"
+            onClick={() => setAutoRefresh((v) => !v)}
+            className={`px-2.5 py-1.5 rounded-lg border text-[11px] font-semibold flex items-center gap-1.5 cursor-pointer transition ${
+              autoRefresh
+                ? 'bg-emerald-50 border-emerald-300 text-emerald-700'
+                : 'bg-slate-50 border-slate-200 text-slate-600 hover:bg-slate-100'
+            }`}
+            title="Auto-refresh every 30 seconds"
+          >
+            <span className={`w-1.5 h-1.5 rounded-full ${autoRefresh ? 'bg-emerald-500 animate-pulse' : 'bg-slate-400'}`} />
+            Live 30s
+          </button>
           <button
             type="button"
             onClick={() => {
@@ -204,7 +315,7 @@ export default function OverviewPage({
               </div>
               <button
                 type="button"
-                onClick={() => setSubView('analytics')}
+                onClick={() => switchView('analytics')}
                 className="text-[11.5px] font-semibold text-indigo-600 hover:underline flex items-center gap-1 cursor-pointer"
               >
                 Open Funnel & Channel Analytics <ArrowRight className="w-3.5 h-3.5" />
@@ -558,12 +669,88 @@ export default function OverviewPage({
             </div>
           ) : (
             <>
+              {/* Top KPI Summary Strip */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                <div className="bg-white border border-slate-200/90 rounded-xl p-3.5 shadow-xs">
+                  <div className="text-[10.5px] font-semibold uppercase tracking-wider text-slate-400">
+                    Database & Readiness
+                  </div>
+                  <div className="mt-1 flex items-baseline justify-between">
+                    <span className="text-xl font-bold text-slate-900 font-mono-num">
+                      {funnel.totalLeads || 0}
+                    </span>
+                    <span className="text-[11px] font-semibold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full font-mono-num">
+                      {funnel.totalLeads ? Math.round(((funnel.campaignReady || 0) / funnel.totalLeads) * 100) : 0}% Ready
+                    </span>
+                  </div>
+                  <div className="text-[11px] text-slate-500 mt-1">
+                    {funnel.withPhone || 0} Phone • {funnel.withEmail || 0} Email
+                  </div>
+                </div>
+
+                <div className="bg-white border border-slate-200/90 rounded-xl p-3.5 shadow-xs">
+                  <div className="text-[10.5px] font-semibold uppercase tracking-wider text-slate-400">
+                    Outreach Dispatched
+                  </div>
+                  <div className="mt-1 flex items-baseline justify-between">
+                    <span className="text-xl font-bold text-indigo-700 font-mono-num">
+                      {totalSentAllChannels}
+                    </span>
+                    <span className="text-[11px] font-semibold text-indigo-700 bg-indigo-50 px-2 py-0.5 rounded-full font-mono-num">
+                      {overallDeliveryPct}% Delivered
+                    </span>
+                  </div>
+                  <div className="text-[11px] text-slate-500 mt-1">
+                    {funnel.contacted || 0} unique leads contacted
+                  </div>
+                </div>
+
+                <div className="bg-white border border-slate-200/90 rounded-xl p-3.5 shadow-xs">
+                  <div className="text-[10.5px] font-semibold uppercase tracking-wider text-slate-400">
+                    Hot & Replied Leads
+                  </div>
+                  <div className="mt-1 flex items-baseline justify-between">
+                    <span className="text-xl font-bold text-orange-600 font-mono-num">
+                      {funnel.hotLeads || 0}
+                    </span>
+                    <span className="text-[11px] font-semibold text-orange-700 bg-orange-50 px-2 py-0.5 rounded-full font-mono-num">
+                      {funnel.replied || 0} Replied
+                    </span>
+                  </div>
+                  <div className="text-[11px] text-slate-500 mt-1">
+                    {funnel.engaged || 0} total engaged prospects
+                  </div>
+                </div>
+
+                <div
+                  onClick={() => setActiveTab?.('inbox')}
+                  className="bg-white border border-slate-200/90 hover:border-violet-300 rounded-xl p-3.5 shadow-xs cursor-pointer transition"
+                >
+                  <div className="text-[10.5px] font-semibold uppercase tracking-wider text-slate-400 flex items-center justify-between">
+                    <span>Demo & Deal Pipeline</span>
+                    <Briefcase className="w-3.5 h-3.5 text-violet-600" />
+                  </div>
+                  <div className="mt-1 flex items-baseline justify-between">
+                    <span className="text-xl font-bold text-violet-700 font-mono-num">
+                      {deals.closedWon || 0}{' '}
+                      <span className="text-[12px] font-semibold text-slate-500">Won</span>
+                    </span>
+                    <span className="text-[11px] font-semibold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full font-mono-num">
+                      {deals.winRate || 0}% Win Rate
+                    </span>
+                  </div>
+                  <div className="text-[11px] text-slate-500 mt-1">
+                    {deals.demoBooked || 0} Demos • {deals.proposalSent || 0} Proposals
+                  </div>
+                </div>
+              </div>
+
               {/* Row 1: Conversion Funnel + Daily Activity Timeline */}
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
                 <div className="lg:col-span-5 bg-white border border-slate-200/90 rounded-xl p-4 shadow-xs space-y-3">
                   <div className="flex items-center justify-between">
                     <h3 className="text-[12.5px] font-semibold text-slate-900 flex items-center gap-1.5">
-                      <TrendingUp className="w-4 h-4 text-indigo-600" /> Lead-to-Hot Conversion Funnel
+                      <TrendingUp className="w-4 h-4 text-indigo-600" /> Lead-to-Deal Conversion Funnel
                     </h3>
                     <span className="text-[10.5px] font-mono-num text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full font-semibold">
                       {funnel.totalLeads ? Math.round(((funnel.hotLeads || 0) / funnel.totalLeads) * 100) : 0}% Hot Rate
@@ -578,7 +765,9 @@ export default function OverviewPage({
                       return (
                         <div
                           key={step.label}
-                          onClick={() => openSheetWithFilter(step.filter)}
+                          onClick={() =>
+                            step.tab ? setActiveTab?.(step.tab) : openSheetWithFilter(step.filter)
+                          }
                           className="cursor-pointer group"
                         >
                           <div className="flex items-center justify-between text-[11px] mb-1">
@@ -674,6 +863,7 @@ export default function OverviewPage({
                           <tr className="text-[10px] uppercase text-slate-400 border-b border-slate-100">
                             <th className="py-1.5 text-left font-semibold">Channel</th>
                             <th className="py-1.5 text-right font-semibold">Sent</th>
+                            <th className="py-1.5 text-right font-semibold">Fail</th>
                             <th className="py-1.5 text-right font-semibold">Open</th>
                             <th className="py-1.5 text-right font-semibold">Click</th>
                             <th className="py-1.5 text-right font-semibold">Deliv %</th>
@@ -684,6 +874,7 @@ export default function OverviewPage({
                             <tr key={ch.channel}>
                               <td className="py-2 font-sans font-semibold capitalize text-slate-800">{ch.channel}</td>
                               <td className="py-2 text-right text-emerald-700 font-semibold">{ch.sent}</td>
+                              <td className="py-2 text-right text-rose-600">{ch.failed || 0}</td>
                               <td className="py-2 text-right text-blue-600">{ch.opened}</td>
                               <td className="py-2 text-right text-orange-600 font-semibold">{ch.clicked}</td>
                               <td className="py-2 text-right text-slate-700">{ch.deliveryRate}%</td>
@@ -745,6 +936,108 @@ export default function OverviewPage({
                         <div key={t.member} className="flex items-center justify-between text-[11px]">
                           <span className="text-slate-600 truncate">{t.member}</span>
                           <span className="font-mono-num text-emerald-700 font-semibold">{t.updatedCount}</span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              {/* Row 3: Campaign-by-Campaign Comparison + Category Performance */}
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+                <div className="lg:col-span-7 bg-white border border-slate-200/90 rounded-xl p-4 shadow-xs space-y-2.5">
+                  <div className="flex items-center justify-between">
+                    <h3 className="text-[12.5px] font-semibold text-slate-900 flex items-center gap-1.5">
+                      <Send className="w-4 h-4 text-indigo-600" /> Campaign-by-Campaign Comparison
+                    </h3>
+                    <button
+                      type="button"
+                      onClick={() => setActiveTab?.('campaigns')}
+                      className="text-[11px] font-semibold text-indigo-600 hover:underline cursor-pointer"
+                    >
+                      Open Studio →
+                    </button>
+                  </div>
+                  {(analytics?.campaignPerformance || []).length === 0 ? (
+                    <div className="text-[11.5px] text-slate-400 py-6 text-center">
+                      No campaigns created in this scope yet.
+                    </div>
+                  ) : (
+                    <div className="overflow-x-auto">
+                      <table className="w-full text-[11.5px]">
+                        <thead>
+                          <tr className="text-[10px] uppercase text-slate-400 border-b border-slate-100">
+                            <th className="py-1.5 text-left font-semibold">Campaign</th>
+                            <th className="py-1.5 text-right font-semibold">Sent</th>
+                            <th className="py-1.5 text-right font-semibold">Fail</th>
+                            <th className="py-1.5 text-right font-semibold">Open %</th>
+                            <th className="py-1.5 text-right font-semibold">Click %</th>
+                            <th className="py-1.5 text-right font-semibold">Status</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-slate-100 font-mono-num">
+                          {analytics.campaignPerformance.map((c) => (
+                            <tr key={c.id}>
+                              <td className="py-2 font-sans pr-2">
+                                <div className="font-semibold text-slate-800 truncate max-w-[190px]" title={c.name}>
+                                  {c.name}
+                                </div>
+                                <div className="text-[10px] text-slate-400">
+                                  {(c.channels || []).join(', ')} • {c.region}
+                                </div>
+                              </td>
+                              <td className="py-2 text-right text-emerald-700 font-semibold">
+                                {c.sentCount}/{c.totalTargets}
+                              </td>
+                              <td className="py-2 text-right text-rose-600">{c.failedCount}</td>
+                              <td className="py-2 text-right text-blue-600">{c.openRate}%</td>
+                              <td className="py-2 text-right text-orange-600 font-semibold">{c.clickRate}%</td>
+                              <td className="py-2 text-right font-sans">
+                                <span className="px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 text-[10px] font-semibold uppercase">
+                                  {c.status}
+                                </span>
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
+                </div>
+
+                <div className="lg:col-span-5 bg-white border border-slate-200/90 rounded-xl p-4 shadow-xs space-y-2.5">
+                  <h3 className="text-[12.5px] font-semibold text-slate-900 flex items-center gap-1.5">
+                    <Layers className="w-4 h-4 text-emerald-600" /> Category Performance Breakdown
+                  </h3>
+                  {(analytics?.categoryPerformance || []).length === 0 ? (
+                    <div className="text-[11.5px] text-slate-400 py-6 text-center">
+                      No category breakdown available yet.
+                    </div>
+                  ) : (
+                    <div className="space-y-2">
+                      {analytics.categoryPerformance.map((cat) => (
+                        <div
+                          key={cat.category}
+                          className="p-2 rounded-lg bg-slate-50 border border-slate-100 space-y-1"
+                        >
+                          <div className="flex items-center justify-between text-[11.5px]">
+                            <span className="font-semibold text-slate-800 capitalize truncate pr-2">
+                              {cat.category}
+                            </span>
+                            <span className="font-mono-num text-[11px] text-slate-700 shrink-0">
+                              <span className="font-semibold">{cat.count}</span> leads •{' '}
+                              <span className="text-orange-600 font-semibold">{cat.hot} hot</span>
+                              {cat.won > 0 && (
+                                <span className="text-emerald-700 font-semibold"> • {cat.won} won</span>
+                              )}
+                            </span>
+                          </div>
+                          <div className="w-full h-1.5 bg-slate-200/80 rounded-full overflow-hidden">
+                            <div
+                              className="h-full bg-indigo-500 rounded-full"
+                              style={{ width: `${Math.min(100, Math.max(4, cat.hotRate || 0))}%` }}
+                            />
+                          </div>
                         </div>
                       ))}
                     </div>

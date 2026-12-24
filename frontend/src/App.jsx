@@ -14,6 +14,7 @@ import {
   Trash2,
   X,
   MessageSquareMore,
+  BarChart3,
 } from 'lucide-react';
 import { apiFetch, withTokenUrl } from './services/api';
 import { useAuth } from './context/AuthContext';
@@ -49,7 +50,8 @@ export default function App() {
   const navItems = useMemo(() => {
     const items = [];
     if (canManageCampaigns) {
-      items.push({ id: 'overview', label: 'Dashboard & Analytics', icon: LayoutDashboard });
+      items.push({ id: 'overview', label: 'Dashboard', icon: LayoutDashboard });
+      items.push({ id: 'analytics', label: 'Analytics & Funnel', icon: BarChart3 });
       items.push({ id: 'extractor', label: '1. Google / AI Lead Finder', icon: Search });
     }
     items.push({ id: 'sheet', label: '2. Lead Sheet & Excel', icon: Table2 });
@@ -261,8 +263,9 @@ export default function App() {
 
         <main className="flex-1 overflow-y-auto p-5">
           <div className="max-w-[1440px] w-full mx-auto space-y-4">
-            {activeTab === 'overview' && (
+            {(activeTab === 'overview' || activeTab === 'analytics') && (
               <OverviewPage
+                initialView={activeTab === 'analytics' ? 'analytics' : 'dashboard'}
                 summary={summary}
                 globalRegion={globalRegion}
                 canManageCampaigns={canManageCampaigns}

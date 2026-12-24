@@ -1,4 +1,4 @@
-# JTS GrowthOS — Production Deployment Guide
+# Maventra Marketing Hub — Production Deployment Guide
 
 ## Option A: Deploy on Render.com (Recommended)
 

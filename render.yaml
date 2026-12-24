@@ -1,6 +1,6 @@
 services:
   - type: web
-    name: jts-growthos
+    name: maventra-marketing-hub
     runtime: node
     plan: free
     buildCommand: npm install --prefix frontend && npm run build --prefix frontend && npm install --prefix backend

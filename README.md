@@ -1,6 +1,6 @@
-# JTS GrowthOS Enterprise v3.0 — AI Lead Discovery & Omnichannel Hub (India & UAE)
+# Maventra Marketing Hub — AI Lead Discovery & Omnichannel Automation
 
-Clean MVC full-stack marketing automation & lead-generation platform built for **JTS** (`E:\JTS-Marketing-Hub`) powered by **MongoDB Atlas (`jts_marketing_hub`)**.
+Clean MVC full-stack marketing automation & lead-generation platform built for **Maventra Technologies** powered by **MongoDB Atlas**.
 
 ## Default Role-Based Login Accounts
 - **Super Admin:** `admin@jts.com` / `Admin@123` (Full Access, API Keys, Team Management, Delete/Purge)

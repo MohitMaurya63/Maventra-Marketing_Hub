@@ -1,7 +1,7 @@
 {
-  "name": "jts-marketing-backend",
+  "name": "maventra-marketing-backend",
   "version": "1.0.0",
-  "description": "JTS Lead Generation & Omnichannel Campaign Engine (India & UAE)",
+  "description": "Maventra Technologies — AI Lead Generation & Omnichannel Campaign Engine",
   "type": "module",
   "main": "src/server.js",
   "scripts": {

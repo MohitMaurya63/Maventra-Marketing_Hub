@@ -1,7 +1,7 @@
 module.exports = {
   apps: [
     {
-      name: 'jts-growthos',
+      name: 'maventra-marketing-hub',
       cwd: './backend',
       script: 'src/server.js',
       instances: 1,
